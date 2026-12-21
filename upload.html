@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="background:#111;color:#fff;font-family:sans-serif;padding:16px">
+<h3>ZIP в GitHub</h3>
+<input id="r" value="r4932024-dev/Totclub" style="width:100%;padding:10px;margin:6px 0">
+<input id="t" type="password" placeholder="Токен ghp_..." style="width:100%;padding:10px;margin:6px 0">
+<input id="f" type="file" accept=".zip" style="margin:10px 0"><br>
+<button onclick="go()" style="padding:12px 18px;font-size:16px">Залить</button>
+<pre id="o" style="white-space:pre-wrap"></pre>
+<script src="https://jsdelivr.net"></script>
+<script>
+async function go() {
+  const [owner, repo] = r.value.trim().split('/');
+  const tok = t.value.trim();
+  const z = await JSZip.loadAsync(f.files[0]);
+  const h = { Authorization: 'token ' + tok, 'Content-Type': 'application/json' };
+  let n = 0;
+  for (const [p, e] of Object.entries(z.files)) {
+    if (e.dir) continue;
+    const c = p.replace(/^[^/]+\//, '');
+    if (c.startsWith('src/db/') || c === 'src/app/api/health/route.ts') continue;
+    const b = await e.async('base64');
+    o.textContent = 'Загружаю ' + c;
+    const g = await fetch(`https://github.com{owner}/${repo}/contents/${c}`, { headers: h });
+    const sha = g.ok ? (await g.json()).sha : undefined;
+    const u = await fetch(`https://github.com{owner}/${repo}/contents/${c}`, {
+      method: 'PUT',
+      headers: h,
+      body: JSON.stringify({ message: 'add ' + c, content: b, sha })
+    });
+    if (!u.ok) { o.textContent = 'Ошибка на ' + c + ': ' + u.status; return; }
+    n++;
+  }
+  o.textContent = 'Готово, залито файлов: ' + n;
+}
+</script>
+</body>
